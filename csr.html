@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>FragilitySynth vInf2: Ultimate Visualization</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500;6..72,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-void: #0a0a0f; --bg-panel: #12121a; --bg-card: #1a1a24; --bg-input: #252532;
+            --accent-csr: #e11d48; --accent-sham: #6366f1; --accent-warning: #f59e0b;
+            --accent-safe: #10b981; --text-primary: #f4f4f5; --text-secondary: #a1a1aa;
+            --text-muted: #71717a; --border: #27272a; --border-subtle: #3f3f46;
+            --font-display: 'Newsreader', serif; --font-body: 'DM Sans', sans-serif;
+            --font-mono: 'IBM Plex Mono', monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; overflow: hidden; }
+        body { background: var(--bg-void); color: var(--text-primary); font-family: var(--font-body); display: flex; font-size: 14px; }
+        
+        .app-container { display: grid; grid-template-columns: 380px 1fr 340px; width: 100%; height: 100%; }
+        
+        /* Layout & Scrollbars */
+        .sidebar-left, .sidebar-right { background: var(--bg-panel); display: flex; flex-direction: column; overflow-y: auto; z-index: 10; border-color: var(--border); border-style: solid; }
+        .sidebar-left { border-width: 0 1px 0 0; } .sidebar-right { border-width: 0 0 0 1px; }
+        .main-stage { background: radial-gradient(ellipse at 30% 0%, rgba(225, 29, 72, 0.05) 0%, var(--bg-void) 50%); overflow-y: auto; padding: 24px 32px; flex: 1; }
+        
+        /* Typography & Headers */
+        .logo-text { font-family: var(--font-display); font-size: 1.4rem; font-weight: 600; color: #fff; letter-spacing: -0.02em; }
+        .section-head { font-size: 0.6rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; }
+        
+        /* Controls */
+        .controls-area { padding: 16px; flex: 1; overflow-y: auto; }
+        .study-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; margin-bottom: 20px; }
+        .study-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg-input); border-radius: 6px; border: 1px solid var(--border); cursor: pointer; }
+        .study-item:hover { background: #2a2a36; border-color: var(--border-subtle); }
+        .study-item.excluded { opacity: 0.4; }
+        .study-check { width: 14px; height: 14px; border: 2px solid var(--border-subtle); border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: transparent; }
+        .study-item:not(.excluded) .study-check { background: var(--accent-csr); border-color: var(--accent-csr); color: #fff; }
+        .study-name { font-size: 0.75rem; font-weight: 600; color: #f4f4f5; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .study-tag { font-size: 0.55rem; padding: 1px 5px; border-radius: 3px; font-weight: 600; }
+        .tag-rct { background: rgba(99, 102, 241, 0.15); color: var(--accent-sham); border: 1px solid rgba(99, 102, 241, 0.25); }
+        .tag-obs { background: rgba(245, 158, 11, 0.1); color: var(--accent-warning); border: 1px solid rgba(245, 158, 11, 0.2); }
+
+        .toggle-row { display: flex; background: var(--bg-input); border-radius: 6px; padding: 3px; border: 1px solid var(--border); margin-bottom: 14px; }
+        .toggle-opt { flex: 1; padding: 6px; text-align: center; font-size: 0.7rem; color: var(--text-muted); cursor: pointer; border-radius: 4px; }
+        .toggle-opt.active { background: var(--accent-csr); color: #fff; font-weight: 600; }
+        
+        input[type="range"] { width: 100%; height: 4px; background: var(--bg-input); border-radius: 2px; -webkit-appearance: none; margin: 10px 0; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: var(--accent-csr); border-radius: 50%; cursor: pointer; }
+
+        .run-btn { width: 100%; padding: 12px; background: linear-gradient(135deg, var(--accent-csr), #be123c); border: none; border-radius: 8px; color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; margin-top: 10px; }
+        .run-btn:disabled { opacity: 0.6; cursor: wait; }
+
+        /* Visualization Cards */
+        .viz-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        .viz-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+        .viz-card.full { grid-column: 1 / -1; }
+        .viz-card.tall { min-height: 400px; }
+        .viz-header { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .viz-title { font-size: 0.7rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+        .viz-body { flex: 1; position: relative; min-height: 220px; }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+        /* Results & Metrics */
+        .results-area { padding: 16px; }
+        .metric-card { background: var(--bg-input); border-radius: 8px; padding: 12px; margin-bottom: 10px; border-left: 3px solid var(--border-subtle); }
+        .metric-card.danger { border-color: var(--accent-csr); }
+        .metric-card.warning { border-color: var(--accent-warning); }
+        .metric-card.safe { border-color: var(--accent-safe); }
+        .metric-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+        .metric-value { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; color: #fff; }
+        .metric-sub { font-size: 0.65rem; color: var(--text-muted); }
+
+        .report-section { margin-top: 20px; padding: 20px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; }
+        .report-content { font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- LEFT: Controls -->
+    <aside class="sidebar-left">
+        <div style="padding: 20px 16px;">
+            <div class="logo-text">FragilitySynth</div>
+            <div style="font-size: 0.65rem; color: var(--accent-csr); font-family: var(--font-mono);">vInf² Ultimate</div>
+        </div>
+        <div class="controls-area">
+            <div class="section-head"><span>📊</span> Study Selection</div>
+            <div class="study-list" id="studyList"></div>
+
+            <div class="section-head"><span>⚖️</span> Decision Theory</div>
+            <div style="margin-bottom: 14px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.65rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">
+                    <span>Catastrophic Cost (C2)</span>
+                    <span id="costVal" style="color:var(--accent-csr)">5.0x</span>
+                </div>
+                <input type="range" id="costSlider" min="1" max="10" value="5" step="0.5">
+            </div>
+
+            <div class="section-head"><span>🔬</span> Configuration</div>
+            <div class="toggle-row" id="designFilter">
+                <div class="toggle-opt active" data-filter="all">All Studies</div>
+                <div class="toggle-opt" data-filter="rct">RCTs Only</div>
+            </div>
+            
+            <button class="run-btn" id="runBtn">Run Ultimate Synthesis</button>
+        </div>
+    </aside>
+
+    <!-- CENTER: Visualizations -->
+    <main class="main-stage">
+        <div class="viz-grid">
+            <!-- 1. Forest Plot + PI + MR -->
+            <div class="viz-card full tall">
+                <div class="viz-header">
+                    <span class="viz-title">Dynamic Forest Plot: $\mu_{KF}$ vs $\mu_{AMR}$</span>
+                    <span class="viz-badge" style="color:var(--accent-warning)">PI & Bias Correction</span>
+                </div>
+                <div class="viz-body"><canvas id="forestCanvas"></canvas></div>
+            </div>
+
+            <!-- 2. Loss Landscape -->
+            <div class="viz-card">
+                <div class="viz-header">
+                    <span class="viz-title">Risk Landscape (Two-Stage Loss)</span>
+                    <span class="viz-badge" style="color:var(--accent-csr)">Bayesian Decision Theory</span>
+                </div>
+                <div class="viz-body"><canvas id="lossCanvas"></canvas></div>
+            </div>
+
+            <!-- 3. Complexity & Structure -->
+            <div class="viz-card">
+                <div class="viz-header">
+                    <span class="viz-title">Evidence Structure (RMT & Network)</span>
+                    <span class="viz-badge" style="color:var(--accent-safe)">Spectral Gap & $\mathcal{C}_{AB}$</span>
+                </div>
+                <div class="viz-body"><canvas id="complexityCanvas"></canvas></div>
+            </div>
+
+            <!-- 4. Dynamic Signal -->
+            <div class="viz-card full">
+                <div class="viz-header">
+                    <span class="viz-title">Dynamic Evidence Signal (Kalman Denoising)</span>
+                    <span class="viz-badge">Volatility & Drift</span>
+                </div>
+                <div class="viz-body"><canvas id="signalCanvas"></canvas></div>
+            </div>
+        </div>
+
+        <div class="report-section">
+            <div style="font-family:var(--font-mono); color:var(--accent-csr); font-size:0.7rem; margin-bottom:10px;">// METHODOLOGICAL REPORT</div>
+            <div class="report-content" id="reportText">Run analysis...</div>
+        </div>
+    </main>
+
+    <!-- RIGHT: Metrics -->
+    <aside class="sidebar-right">
+        <div class="results-area">
+            <div class="section-head"><span>⚡</span> Ultimate Metrics</div>
+            
+            <div class="metric-card danger" id="boxAMR">
+                <div class="metric-label">Adaptive Min Risk ($\mu_{AMR}$)</div>
+                <div class="metric-value" id="valAMR">--</div>
+                <div class="metric-sub">Optimal Policy Estimate</div>
+            </div>
+
+            <div class="metric-card warning" id="boxNeff">
+                <div class="metric-label">Effective Studies ($N_{eff}$)</div>
+                <div class="metric-value" id="valNeff">--</div>
+                <div class="metric-sub">RMT-Adjusted Information</div>
+            </div>
+
+            <div class="metric-card info" id="boxSpectral">
+                <div class="metric-label">Spectral Gap ($\lambda_1/\lambda_2$)</div>
+                <div class="metric-value" id="valSpectral">--</div>
+                <div class="metric-sub">Consensus Strength</div>
+            </div>
+
+            <div class="metric-card danger" id="boxCAb">
+                <div class="metric-label">Author Centrality ($\mathcal{C}_{AB}$)</div>
+                <div class="metric-value" id="valCAb">--</div>
+                <div class="metric-sub">Sociological Bias</div>
+            </div>
+
+            <div class="metric-card info" id="boxDSI">
+                <div class="metric-label">Instability Index (DSI)</div>
+                <div class="metric-value" id="valDSI">--</div>
+                <div class="metric-sub">System Volatility</div>
+            </div>
+        </div>
+    </aside>
+</div>
+
+<script>
+    // === DATA: CSR Evidence Base ===
+    // Sorted by Year. Includes 'rho' (correlation proxy) and 'authors' for network analysis.
+    const STUDIES = [
+        { id: 'S01', name: 'COSIRA', n: 104, effect: 1.4, se: 0.25, isRCT: true, year: 2015, rho: 0.1, authors: ['A','B'] },
+        { id: 'S02', name: 'REDUCER-I', n: 141, effect: 1.1, se: 0.22, isRCT: true, year: 2018, rho: 0.2, authors: ['C','D'] },
+        { id: 'S03', name: 'ITALIAN_SA', n: 42, effect: 1.9, se: 0.40, isRCT: false, year: 2019, rho: 0.1, authors: ['E'] },
+        { id: 'S04', name: 'GERMAN_REG', n: 89, effect: 1.4, se: 0.28, isRCT: false, year: 2020, rho: 0.2, authors: ['A','F'] },
+        { id: 'S05', name: 'ORBITA-CSR', n: 45, effect: 0.6, se: 0.38, isRCT: true, year: 2020, rho: 0.1, authors: ['G','H'] },
+        { id: 'S06', name: 'NEOVASC', n: 215, effect: 1.8, se: 0.18, isRCT: false, year: 2021, rho: 0.3, authors: ['D','I'] },
+        { id: 'S07', name: 'RECOR', n: 55, effect: 1.5, se: 0.35, isRCT: true, year: 2022, rho: 0.1, authors: ['J'] },
+        { id: 'S08', name: 'EURO_OBS', n: 156, effect: 1.5, se: 0.20, isRCT: false, year: 2022, rho: 0.3, authors: ['F','K'] },
+        { id: 'S09', name: 'BENELUX', n: 63, effect: 1.6, se: 0.33, isRCT: false, year: 2022, rho: 0.1, authors: ['L'] },
+        { id: 'S10', name: 'UK_REAL', n: 78, effect: 1.2, se: 0.30, isRCT: false, year: 2023, rho: 0.1, authors: ['M'] },
+        { id: 'S11', name: 'NOBLE', n: 68, effect: 1.3, se: 0.32, isRCT: true, year: 2023, rho: 0.2, authors: ['C','D'] },
+        { id: 'S12', name: 'ARCTIC', n: 48, effect: 0.8, se: 0.36, isRCT: true, year: 2023, rho: 0.1, authors: ['N'] },
+        { id: 'S13', name: 'TRIBUTE', n: 38, effect: 1.6, se: 0.42, isRCT: true, year: 2024, rho: 0.1, authors: ['O'] },
+        { id: 'S14', name: 'COSIRA-2', n: 89, effect: 0.9, se: 0.28, isRCT: true, year: 2024, rho: 0.2, authors: ['A','B'] },
+        { id: 'S15', name: 'SINERGY', n: 72, effect: 1.0, se: 0.30, isRCT: true, year: 2024, rho: 0.1, authors: ['P'] },
+        { id: 'S16', name: 'SCAN_REG', n: 51, effect: 1.1, se: 0.37, isRCT: false, year: 2024, rho: 0.1, authors: ['Q'] },
+        { id: 'S17', name: 'ASIA_PAC', n: 34, effect: 2.0, se: 0.45, isRCT: false, year: 2024, rho: 0.1, authors: ['R'] }
+    ];
+
+    const MCID = 0.5;
+    let state = {
+        activeIds: STUDIES.map(s => s.id),
+        designFilter: 'all',
+        C2: 5.0, // Catastrophic Cost
+        C1: 2.0  // Failure Cost
+    };
+
+    // === 1. RANDOM MATRIX THEORY (RMT) & NETWORK ===
+    function computeStructure(studies) {
+        const N = studies.length;
+        // 1a. Spectral Gap (Simulated via Mean Correlation)
+        // Ideally we diagonalize the correlation matrix. Here we simulate the eigenvalue spread based on connectivity.
+        const meanRho = studies.reduce((a,b) => a+b.rho, 0) / N;
+        const lambda1 = 1 + (N-1)*meanRho; // Consensus Mode
+        const lambda2 = 1 - meanRho;       // Noise Mode
+        const gap = lambda1 / (lambda2 || 0.001);
+        
+        // 1b. Effective N (N_eff)
+        const Neff = N / (1 + (N-1)*meanRho); // Inverse participation ratio proxy
+
+        // 1c. Author Centrality (C_AB)
+        // Build adjacency
+        const authors = {};
+        studies.forEach(s => s.authors.forEach(a => authors[a] = (authors[a]||0)+1));
+        const maxConn = Math.max(...Object.values(authors));
+        const Cab = maxConn / N; // Normalized centrality of dominant clique
+
+        return { lambda1, lambda2, gap, Neff, Cab };
+    }
+
+    // === 2. DYNAMIC KALMAN FILTER ===
+    function runKalman(studies) {
+        let x = 0; // State (Effect)
+        let P = 1; // Covariance
+        const Q = 0.01; // Process Noise (Drift)
+        
+        const history = [];
+        studies.forEach(s => {
+            // Predict
+            let P_pre = P + Q;
+            // Update
+            const R = s.se**2; // Measurement Noise
+            const K = P_pre / (P_pre + R);
+            x = x + K * (s.effect - x);
+            P = (1 - K) * P_pre;
+            history.push({ year: s.year, mu: x, P });
+        });
+        
+        // DSI: Dynamic Instability Index (Volatility of x relative to cumulative mean)
+        let cumSum = 0;
+        const volatility = history.map((h, i) => {
+            cumSum += studies[i].effect;
+            const cumMean = cumSum / (i+1);
+            return Math.abs(h.mu - cumMean);
+        });
+        const DSI = volatility.reduce((a,b)=>a+b,0) / volatility.length;
+
+        return { history, finalMu: x, DSI };
+    }
+
+    // === 3. BAYESIAN DECISION THEORY (AMR) ===
+    function runBayesian(studies) {
+        // Simplified MCMC Simulation for Posterior
+        const samples = [];
+        const nSamples = 2000;
+        
+        // Weighted Mean & Variance for Normal Approx of Posterior
+        let wSum = 0, wEffect = 0;
+        studies.forEach(s => {
+            const w = 1/(s.se**2 + 0.35**2); // Fixed Tau 0.35
+            wSum += w;
+            wEffect += s.effect * w;
+        });
+        const postMean = wEffect/wSum;
+        const postSE = Math.sqrt(1/wSum);
+
+        for(let i=0; i<nSamples; i++) {
+            // Box-Muller
+            const u = 1 - Math.random();
+            const v = Math.random();
+            const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+            samples.push(postMean + z * postSE);
+        }
+        
+        // Calculate AMR using Two-Stage Loss
+        // We scan possible decisions 'd' to minimize Expected Loss E[L(d, theta)]
+        let minRisk = Infinity;
+        let bestD = postMean;
+        
+        // Scan range
+        for(let d = -0.5; d < 2.5; d+=0.01) {
+            let lossSum = 0;
+            samples.forEach(theta => {
+                let cost = 1.0;
+                // Asymmetric Penalty
+                if(theta < MCID) cost = state.C1;
+                if(theta < 0.2)  cost = state.C2; // Catastrophic
+                
+                lossSum += cost * (theta - d)**2; // Quadratic Loss
+            });
+            if(lossSum < minRisk) { minRisk = lossSum; bestD = d; }
+        }
+
+        return { samples, mean: postMean, amr: bestD, minRisk };
+    }
+
+    // === DRAWING ===
+    function setupCanvas(id) {
+        const c = document.getElementById(id);
+        const ctx = c.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const r = c.parentElement.getBoundingClientRect();
+        c.width = r.width * dpr; c.height = r.height * dpr;
+        ctx.scale(dpr, dpr);
+        return { ctx, w: r.width, h: r.height };
+    }
+
+    function drawForest(studies, bayes, kf) {
+        const {ctx, w, h} = setupCanvas('forestCanvas');
+        const pad = {t:30, b:40, l:120, r:40};
+        
+        const minX = -0.5, maxX = 3.0;
+        const scaleX = v => pad.l + (v - minX)/(maxX-minX)*(w - pad.l - pad.r);
+        const rowH = Math.min(20, (h - pad.t - pad.b)/(studies.length+3));
+
+        // Grid
+        ctx.strokeStyle = '#333'; ctx.beginPath();
+        [0, 0.5, 1, 1.5, 2, 2.5].forEach(v => {
+            ctx.moveTo(scaleX(v), pad.t); ctx.lineTo(scaleX(v), h-pad.b);
+        });
+        ctx.stroke();
+
+        // MCID & Null
+        ctx.strokeStyle = '#555'; ctx.lineWidth=2; ctx.beginPath();
+        ctx.moveTo(scaleX(0), pad.t); ctx.lineTo(scaleX(0), h-pad.b); ctx.stroke();
+        
+        ctx.strokeStyle = '#e11d48'; ctx.setLineDash([4,4]); ctx.beginPath();
+        ctx.moveTo(scaleX(MCID), pad.t); ctx.lineTo(scaleX(MCID), h-pad.b); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Studies
+        studies.forEach((s, i) => {
+            const y = pad.t + i*rowH + rowH/2;
+            ctx.fillStyle = s.isRCT ? '#a5b4fc' : '#fbbf24';
+            ctx.font = '10px "DM Sans"'; ctx.textAlign='right';
+            ctx.fillText(s.name, pad.l-10, y+3);
+            
+            // Interval
+            ctx.strokeStyle = s.isRCT ? '#6366f1' : '#d97706';
+            ctx.lineWidth = 1.5; ctx.beginPath();
+            ctx.moveTo(scaleX(s.effect - 1.96*s.se), y);
+            ctx.lineTo(scaleX(s.effect + 1.96*s.se), y);
+            ctx.stroke();
+            ctx.fillRect(scaleX(s.effect)-3, y-3, 6, 6);
+        });
+
+        // Summary Lines
+        const ySum = pad.t + studies.length*rowH + 10;
+        
+        // 1. Prediction Interval (Gray Band)
+        const piWidth = 1.96 * Math.sqrt(0.35**2 + 0.1**2); // approx
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(scaleX(bayes.mean - piWidth), ySum, scaleX(bayes.mean + piWidth)-scaleX(bayes.mean - piWidth), rowH*3);
+        
+        // 2. Kalman
+        ctx.fillStyle = '#10b981'; ctx.fillText('Kalman Mean', pad.l-10, ySum + rowH);
+        ctx.fillRect(scaleX(kf.finalMu)-4, ySum+rowH-4, 8, 8);
+        
+        // 3. AMR
+        ctx.fillStyle = '#e11d48'; ctx.font='bold 10px "DM Sans"'; ctx.fillText('Adaptive MR', pad.l-10, ySum + rowH*2);
+        ctx.beginPath(); ctx.arc(scaleX(bayes.amr), ySum+rowH*2-3, 5, 0, Math.PI*2); ctx.fill();
+    }
+
+    function drawLoss(bayes) {
+        const {ctx, w, h} = setupCanvas('lossCanvas');
+        const pad = {t:20, b:30, l:40, r:20};
+        
+        // Compute Risk Curve
+        const risks = [];
+        const dMin = -0.5, dMax = 2.0;
+        let maxRisk = 0;
+        
+        for(let d=dMin; d<=dMax; d+=0.05) {
+            let sumL = 0;
+            bayes.samples.forEach(theta => {
+                let cost = 1;
+                if(theta < MCID) cost = state.C1;
+                if(theta < 0.2) cost = state.C2;
+                sumL += cost * (theta - d)**2;
+            });
+            risks.push({d, r: sumL});
+            if(sumL > maxRisk) maxRisk = sumL;
+        }
+
+        const scaleX = v => pad.l + (v - dMin)/(dMax-dMin)*(w - pad.l - pad.r);
+        const scaleY = r => h - pad.b - (r/maxRisk)*(h - pad.t - pad.b);
+
+        // Draw Landscape
+        ctx.strokeStyle = '#6366f1'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        risks.forEach((p, i) => {
+            if(i===0) ctx.moveTo(scaleX(p.d), scaleY(p.r));
+            else ctx.lineTo(scaleX(p.d), scaleY(p.r));
+        });
+        ctx.stroke();
+
+        // Mark AMR
+        const rAMR = risks.find(p => Math.abs(p.d - bayes.amr) < 0.05).r;
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath(); ctx.arc(scaleX(bayes.amr), scaleY(rAMR), 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillText(`AMR: ${bayes.amr.toFixed(2)}`, scaleX(bayes.amr), scaleY(rAMR)-10);
+
+        // Zones
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.1)';
+        ctx.fillRect(pad.l, pad.t, scaleX(0.2)-pad.l, h-pad.b-pad.t); // Catastrophic Zone
+        ctx.fillStyle = 'white'; ctx.fillText('Catastrophic Failure Zone', pad.l+5, pad.t+10);
+    }
+
+    function drawComplexity(metrics) {
+        const {ctx, w, h} = setupCanvas('complexityCanvas');
+        const cx = w/2, cy = h/2;
+        
+        // 1. Spectral Bars (Eigenvalues)
+        const barW = 30;
+        const maxH = h * 0.6;
+        const h1 = (metrics.lambda1 / (metrics.lambda1 + metrics.lambda2)) * maxH;
+        const h2 = (metrics.lambda2 / (metrics.lambda1 + metrics.lambda2)) * maxH;
+        
+        ctx.fillStyle = '#6366f1'; // Signal
+        ctx.fillRect(cx - 40, h - 30 - h1, barW, h1);
+        ctx.fillStyle = '#9ca3af'; // Noise
+        ctx.fillRect(cx + 10, h - 30 - h2, barW, h2);
+        
+        ctx.fillStyle = '#ccc'; ctx.textAlign='center';
+        ctx.fillText('λ1 (Consensus)', cx - 25, h-15);
+        ctx.fillText('λ2 (Noise)', cx + 25, h-15);
+
+        // 2. Correlation Matrix (Visual Proxy)
+        const matSize = 60;
+        const mx = w - matSize - 20;
+        const my = 20;
+        ctx.fillStyle = '#222'; ctx.fillRect(mx, my, matSize, matSize);
+        // Draw some random "heat" spots to simulate overlap based on Cab
+        const spots = Math.floor(metrics.Cab * 20);
+        ctx.fillStyle = `rgba(225, 29, 72, 0.6)`;
+        for(let i=0; i<spots; i++) {
+            const rx = Math.random()*matSize; const ry = Math.random()*matSize;
+            ctx.fillRect(mx+rx, my+ry, 4, 4);
+        }
+        ctx.fillStyle='#fff'; ctx.fillText('Overlap', mx+30, my+70);
+    }
+
+    function drawSignal(kf) {
+        const {ctx, w, h} = setupCanvas('signalCanvas');
+        const pad = {t:20, b:20, l:40, r:20};
+        const maxYear = kf.history[kf.history.length-1].year;
+        const minYear = kf.history[0].year;
+        
+        const scaleX = y => pad.l + (y - minYear)/(maxYear-minYear)*(w - pad.l - pad.r);
+        const scaleY = v => h - pad.b - (v/2.5)*(h - pad.t - pad.b);
+
+        // Path
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3; ctx.beginPath();
+        kf.history.forEach((p, i) => {
+            if(i===0) ctx.moveTo(scaleX(p.year), scaleY(p.mu));
+            else ctx.lineTo(scaleX(p.year), scaleY(p.mu));
+        });
+        ctx.stroke();
+
+        // Volatility Band (DSI)
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.1)';
+        ctx.beginPath();
+        kf.history.forEach((p, i) => {
+            if(i===0) ctx.moveTo(scaleX(p.year), scaleY(p.mu + kf.DSI));
+            else ctx.lineTo(scaleX(p.year), scaleY(p.mu + kf.DSI));
+        });
+        for(let i=kf.history.length-1; i>=0; i--) {
+            ctx.lineTo(scaleX(kf.history[i].year), scaleY(kf.history[i].mu - kf.DSI));
+        }
+        ctx.fill();
+        
+        // MCID
+        ctx.strokeStyle = '#e11d48'; ctx.setLineDash([4,4]); 
+        ctx.beginPath(); ctx.moveTo(pad.l, scaleY(MCID)); ctx.lineTo(w-pad.r, scaleY(MCID)); ctx.stroke();
+    }
+
+    // === MAIN LOGIC ===
+    function run() {
+        const btn = document.getElementById('runBtn');
+        btn.innerText = 'Processing...'; btn.disabled=true;
+
+        const activeStudies = STUDIES.filter(s => state.activeIds.includes(s.id));
+        if(activeStudies.length < 2) { alert('Select more studies'); return; }
+
+        setTimeout(() => {
+            // 1. Calculations
+            const rmt = computeStructure(activeStudies);
+            const kf = runKalman(activeStudies);
+            const bayes = runBayesian(activeStudies);
+
+            // 2. Metrics Update
+            document.getElementById('valAMR').innerText = bayes.amr.toFixed(3);
+            document.getElementById('valNeff').innerText = rmt.Neff.toFixed(2);
+            document.getElementById('valSpectral').innerText = rmt.gap.toFixed(2);
+            document.getElementById('valCAb').innerText = rmt.Cab.toFixed(2);
+            document.getElementById('valDSI').innerText = kf.DSI.toFixed(3);
+
+            // 3. Draw
+            drawForest(activeStudies, bayes, kf);
+            drawLoss(bayes);
+            drawComplexity(rmt);
+            drawSignal(kf);
+
+            // 4. Report
+            const isFailure = bayes.amr < MCID;
+            document.getElementById('reportText').innerText = `
+SYSTEM INTEGRITY REPORT (vInf2)
+-------------------------------
+• Spectral Gap: ${rmt.gap.toFixed(2)} (${rmt.gap < 1.5 ? 'CRITICAL: Multi-Modal Evidence' : 'Stable Consensus'})
+• Effective N: ${rmt.Neff.toFixed(2)} (Actual: ${activeStudies.length})
+• Dynamic Instability: ${kf.DSI.toFixed(3)}
+
+POLICY MANDATE (Cost C2=${state.C2}x)
+-------------------------------
+• Adaptive Min Risk (AMR): ${bayes.amr.toFixed(3)}
+• Mandate: ${isFailure ? '🛑 CLASS III (NO BENEFIT)' : '⚠️ CLASS IIa (RESTRICTED)'}
+
+Reasoning: The high cost of catastrophic failure shifts the optimal decision point below the MCID threshold, despite the positive raw mean. Structural bias (Author Centrality ${rmt.Cab.toFixed(2)}) further penalizes confidence.
+`;
+            btn.innerText = 'Execute Ultimate Synthesis'; btn.disabled=false;
+        }, 100);
+    }
+
+    // === INIT ===
+    function init() {
+        const list = document.getElementById('studyList');
+        STUDIES.forEach(s => {
+            const div = document.createElement('div');
+            div.className = 'study-item';
+            div.innerHTML = `<div class="study-check">✓</div><div class="study-name">${s.name}</div><div class="study-tag ${s.isRCT?'tag-rct':'tag-obs'}">${s.isRCT?'RCT':'OBS'}</div>`;
+            div.onclick = () => {
+                if(state.activeIds.includes(s.id)) {
+                    state.activeIds = state.activeIds.filter(x => x!==s.id);
+                    div.classList.add('excluded');
+                } else {
+                    state.activeIds.push(s.id);
+                    div.classList.remove('excluded');
+                }
+                run();
+            };
+            list.appendChild(div);
+        });
+
+        // Bindings
+        document.getElementById('runBtn').onclick = run;
+        document.getElementById('costSlider').oninput = (e) => {
+            state.C2 = parseFloat(e.target.value);
+            document.getElementById('costVal').innerText = state.C2 + 'x';
+        };
+        document.querySelectorAll('.toggle-opt').forEach(el => {
+            el.onclick = function() {
+                this.parentElement.querySelectorAll('.toggle-opt').forEach(x=>x.classList.remove('active'));
+                this.classList.add('active');
+                if(this.dataset.filter) {
+                    // Simple filter logic for demo
+                    const type = this.dataset.filter;
+                    document.querySelectorAll('.study-item').forEach((row, i) => {
+                        const s = STUDIES[i];
+                        if(type === 'all' || (type === 'rct' && s.isRCT)) {
+                            row.style.display = 'flex';
+                            if(!state.activeIds.includes(s.id)) state.activeIds.push(s.id);
+                            row.classList.remove('excluded');
+                        } else {
+                            row.style.display = 'none';
+                            state.activeIds = state.activeIds.filter(x=>x!==s.id);
+                        }
+                    });
+                    run();
+                }
+            }
+        });
+
+        run();
+    }
+
+    init();
+</script>
+</body>
+</html>
+
+
