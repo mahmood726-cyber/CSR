@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>FragilitySynth vInf2: Ultimate Visualization</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500;6..72,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- fonts removed for offline use -->
     <style>
         :root {
             --bg-void: #0a0a0f; --bg-panel: #12121a; --bg-card: #1a1a24; --bg-input: #252532;
@@ -192,6 +192,7 @@
     </aside>
 </div>
 
+<script src="engine.js"></script>
 <script>
     // === DATA: CSR Evidence Base ===
     // Sorted by Year. Includes 'rho' (correlation proxy) and 'authors' for network analysis.
@@ -224,57 +225,10 @@
     };
 
     // === 1. RANDOM MATRIX THEORY (RMT) & NETWORK ===
-    function computeStructure(studies) {
-        const N = studies.length;
-        // 1a. Spectral Gap (Simulated via Mean Correlation)
-        // Ideally we diagonalize the correlation matrix. Here we simulate the eigenvalue spread based on connectivity.
-        const meanRho = studies.reduce((a,b) => a+b.rho, 0) / N;
-        const lambda1 = 1 + (N-1)*meanRho; // Consensus Mode
-        const lambda2 = 1 - meanRho;       // Noise Mode
-        const gap = lambda1 / (lambda2 || 0.001);
-        
-        // 1b. Effective N (N_eff)
-        const Neff = N / (1 + (N-1)*meanRho); // Inverse participation ratio proxy
-
-        // 1c. Author Centrality (C_AB)
-        // Build adjacency
-        const authors = {};
-        studies.forEach(s => s.authors.forEach(a => authors[a] = (authors[a]||0)+1));
-        const maxConn = Math.max(...Object.values(authors));
-        const Cab = maxConn / N; // Normalized centrality of dominant clique
-
-        return { lambda1, lambda2, gap, Neff, Cab };
-    }
+    // computeStructure(studies) lives in engine.js (single source of truth).
 
     // === 2. DYNAMIC KALMAN FILTER ===
-    function runKalman(studies) {
-        let x = 0; // State (Effect)
-        let P = 1; // Covariance
-        const Q = 0.01; // Process Noise (Drift)
-        
-        const history = [];
-        studies.forEach(s => {
-            // Predict
-            let P_pre = P + Q;
-            // Update
-            const R = s.se**2; // Measurement Noise
-            const K = P_pre / (P_pre + R);
-            x = x + K * (s.effect - x);
-            P = (1 - K) * P_pre;
-            history.push({ year: s.year, mu: x, P });
-        });
-        
-        // DSI: Dynamic Instability Index (Volatility of x relative to cumulative mean)
-        let cumSum = 0;
-        const volatility = history.map((h, i) => {
-            cumSum += studies[i].effect;
-            const cumMean = cumSum / (i+1);
-            return Math.abs(h.mu - cumMean);
-        });
-        const DSI = volatility.reduce((a,b)=>a+b,0) / volatility.length;
-
-        return { history, finalMu: x, DSI };
-    }
+    // runKalman(studies) lives in engine.js (single source of truth).
 
     // === 3. BAYESIAN DECISION THEORY (AMR) ===
     function runBayesian(studies) {
